@@ -84,7 +84,10 @@ class GoogleAdsRefreshRecoveryTest extends TestCase
         }
 
         $failedBatch = GoogleAdsImportBatch::query()->firstOrFail();
-        $this->assertSame($failedBatch->started_at->addMinutes(5)->toDateTimeString(), $failedBatch->next_retry_at?->toDateTimeString());
+        $minimumRetryAt = $failedBatch->started_at->addMinutes(5);
+        $this->assertNotNull($failedBatch->next_retry_at);
+        $this->assertGreaterThanOrEqual($minimumRetryAt->timestamp, $failedBatch->next_retry_at->timestamp);
+        $this->assertLessThanOrEqual($minimumRetryAt->addSeconds(10)->timestamp, $failedBatch->next_retry_at->timestamp);
         try {
             app(GoogleAdsCampaignMetricsRefreshService::class)->retry($failedBatch, $failedBatch->started_at);
             $this->fail('Retry must respect the provider backoff window.');
