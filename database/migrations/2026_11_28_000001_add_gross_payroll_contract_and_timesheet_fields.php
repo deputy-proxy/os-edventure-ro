@@ -24,9 +24,21 @@ return new class extends Migration
             $table->unsignedBigInteger('source_id')->nullable()->after('source_type');
             $table->decimal('number_of_hours', 8, 2)->default(0)->change();
             $table->foreignId('session_id')->nullable()->change();
-            $table->string('legacy_session_reference')->nullable()->change();
             $table->unique(['source_type', 'source_id'], 'employee_timesheets_source_unique');
         });
+
+        // Some installations reached the unified-session schema without the
+        // legacy free-form reference column. Add it when absent instead of
+        // assuming the earlier session migration created it everywhere.
+        if (Schema::hasColumn('employee_timesheets', 'legacy_session_reference')) {
+            Schema::table('employee_timesheets', function (Blueprint $table): void {
+                $table->string('legacy_session_reference')->nullable()->change();
+            });
+        } else {
+            Schema::table('employee_timesheets', function (Blueprint $table): void {
+                $table->string('legacy_session_reference')->nullable()->after('session_id');
+            });
+        }
 
         Schema::table('employee_pay_slips', function (Blueprint $table): void {
             $table->unsignedInteger('active_calculation_version')->default(0)->after('manual_amount');
@@ -53,7 +65,7 @@ return new class extends Migration
         if (DB::table('employee_contracts')->whereNull('base_salary')->orWhereNull('hourly_rate')->exists()) {
             throw new RuntimeException('Contract rate columns contain null values and cannot be made required again automatically.');
         }
-        if (DB::table('employee_timesheets')->whereNotNull('source_type')->orWhereNotNull('source_id')->orWhereNotNull('reviewed_by')->orWhere('approval_status', '!=', 'pending')->orWhereNull('session_id')->orWhereNull('legacy_session_reference')->exists()) {
+        if (DB::table('employee_timesheets')->whereNotNull('source_type')->orWhereNotNull('source_id')->orWhereNotNull('reviewed_by')->orWhere('approval_status', '!=', 'pending')->orWhereNull('session_id')->exists()) {
             throw new RuntimeException('Timesheet source links, approvals, or nullable session references must be retained and cannot be rolled back automatically.');
         }
         if (DB::table('employee_pay_slips')->where('active_calculation_version', '>', 0)->exists()) {
@@ -84,7 +96,9 @@ return new class extends Migration
             $table->dropConstrainedForeignId('reviewed_by');
             $table->dropColumn(['approval_status', 'reviewed_at', 'review_note', 'source_type', 'source_id']);
             $table->foreignId('session_id')->nullable(false)->change();
-            $table->string('legacy_session_reference')->nullable(false)->change();
+            if (DB::table('employee_timesheets')->whereNull('legacy_session_reference')->doesntExist()) {
+                $table->string('legacy_session_reference')->nullable(false)->change();
+            }
         });
 
         Schema::table('employee_contracts', function (Blueprint $table): void {
