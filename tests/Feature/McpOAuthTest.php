@@ -166,8 +166,12 @@ class McpOAuthTest extends TestCase
         $token = $this->postJson('/oauth/token', [...$tokenRequest, 'code_verifier' => $verifier])
             ->assertOk()
             ->assertJsonStructure(['access_token', 'refresh_token', 'expires_in', 'token_type', 'resource'])
-            ->assertJsonPath('resource', url('/mcp'))
-            ->assertJsonPath('expires_in', 3600);
+            ->assertJsonPath('resource', url('/mcp'));
+
+        // OAuth expires_in is the remaining lifetime at response time, so it
+        // can be one second below the configured TTL at a second boundary.
+        $this->assertGreaterThanOrEqual(3590, $token->json('expires_in'));
+        $this->assertLessThanOrEqual(3600, $token->json('expires_in'));
 
         $jwt = (new Parser(new JoseEncoder))->parse($token->json('access_token'));
         $this->assertSame([$clientId, url('/mcp')], $jwt->claims()->get('aud'));
