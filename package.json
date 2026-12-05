@@ -9,12 +9,12 @@
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
         "axios": "^1.21.1",
-        "concurrently": "^10.0.7",
+        "concurrently": "^10.1.0",
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.2.1",
         "pusher-js": "^8.5.0",
         "tailwindcss": "^4.2.2",
-        "vite": "^8.3.8"
+        "vite": "^8.4.1"
     },
     "overrides": {
         "follow-redirects": "1.16.2"
